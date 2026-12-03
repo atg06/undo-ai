@@ -1,0 +1,27 @@
+{
+  "name": "undo-ai",
+  "version": "0.1.0",
+  "description": "Undo button for AI that edits your files (Word, Excel, folders), not just code.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "undo-ai": "bin/undo-ai.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atg06/undo-ai.git"
+  }
+}
