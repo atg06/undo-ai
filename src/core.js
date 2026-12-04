@@ -75,7 +75,8 @@ function lineDelta(a, b) {   // rough added/removed line counts (multiset compar
 }
 export function diff(root, man, cur = scan(root).files) {
   const before = man.files, added = [], removed = [], changed = [];
-  for (const rel of Object.keys(cur)) if (!(rel in before)) added.push({ rel, size: cur[rel].size });
+  const skippedThen = new Set((man.skipped || []).map((s) => s.rel));   // too big or a link at snapshot time: not new, and never removed by a restore
+  for (const rel of Object.keys(cur)) if (!(rel in before) && !skippedThen.has(rel)) added.push({ rel, size: cur[rel].size });
   for (const rel of Object.keys(before)) {
     if (!(rel in cur)) { removed.push({ rel, size: before[rel].size }); continue; }
     if (cur[rel].hash === before[rel].hash) continue;
@@ -92,12 +93,17 @@ export function diff(root, man, cur = scan(root).files) {
 
 export function restore(root, man, { yes = false, only = null, cur = scan(root).files } = {}) {
   const d = diff(root, man, cur);
-  const inScope = (rel) => !only || rel === only || rel.startsWith(only.replace(/\/$/, '') + '/');
+  if (only) only = only.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '');   // accept ./sub/ and sub\file on Windows
+  const inScope = (rel) => !only || rel === only || rel.startsWith(only + '/');
   const plan = {
     write: [...d.changed.map((x) => x.rel), ...d.removed.map((x) => x.rel), ...d.moved.map((m) => m.from)].filter(inScope),
     remove: [...d.added.map((x) => x.rel), ...d.moved.map((m) => m.to)].filter(inScope)
   };
   if (!yes) return { dryRun: true, plan };
+  // check everything before changing anything: a damaged or edited snapshot must not write outside the folder or stop halfway
+  const inside = (rel) => { const p = path.relative(root, path.resolve(root, rel)); return p && !p.startsWith('..') && !path.isAbsolute(p); };
+  for (const rel of [...plan.write, ...plan.remove]) if (!inside(rel)) throw new Error(`Snapshot ${man.id} points outside the folder (${rel}); nothing was restored.`);
+  for (const rel of plan.write) { const h = man.files[rel].hash; if (!/^[0-9a-f]{64}$/.test(h) || !fs.existsSync(objPath(root, h))) throw new Error(`Snapshot ${man.id}: the saved copy of ${rel} is missing; nothing was restored.`); }
   const safety = snapshot(root, { note: 'automatic: before restore to ' + man.id });   // so a restore can be undone too
   for (const rel of plan.write) { const dst = path.join(root, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(objPath(root, man.files[rel].hash), dst); }
   for (const rel of plan.remove) fs.rmSync(path.join(root, rel), { force: true });

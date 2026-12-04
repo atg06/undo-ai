@@ -15,7 +15,7 @@ if (cmd && cmd !== 'help' && !fs.existsSync(root)) die('Folder not found: ' + ro
 function showDiff(d) {
   const L = [];
   if (!d.added.length && !d.removed.length && !d.changed.length && !d.moved.length) return 'Nothing changed since the snapshot.';
-  if (d.changed.length) { L.push(`Changed (${d.changed.length}):`); for (const c of d.changed) L.push(`  ~ ${c.rel}  ${humanSize(c.before)} -> ${humanSize(c.after)}` + (c.plus != null ? `  (+${c.plus} / -${c.minus} lines)` : '') + (c.hint === 'office' ? '  [see cells/paragraphs: npx excel-explain]' : '')); }
+  if (d.changed.length) { L.push(`Changed (${d.changed.length}):`); for (const c of d.changed) L.push(`  ~ ${c.rel}  ${humanSize(c.before)} -> ${humanSize(c.after)}` + (c.plus != null ? `  (+${c.plus} / -${c.minus} lines)` : '') + (c.hint === 'office' ? '  [see cells/paragraphs: npx github:atg06/excel-explain]' : '')); }
   if (d.added.length) { L.push(`New (${d.added.length}):`); for (const a of d.added) L.push(`  + ${a.rel}  ${humanSize(a.size)}`); }
   if (d.removed.length) { L.push(`Deleted (${d.removed.length}):`); for (const r of d.removed) L.push(`  - ${r.rel}  ${humanSize(r.size)}`); }
   if (d.moved.length) { L.push(`Moved or renamed (${d.moved.length}):`); for (const m of d.moved) L.push(`  > ${m.from} -> ${m.to}`); }

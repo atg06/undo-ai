@@ -39,3 +39,24 @@ test('too-big files are skipped and reported, not copied', () => {
   const r = tmp(); w(r, 'big.iso', Buffer.alloc(2048)); w(r, 'small.txt', 's');
   const s = snapshot(r, { maxBytes: 1024 }); assert.equal(s.count, 1); assert.equal(s.skipped[0].rel, 'big.iso');
 });
+test('a file skipped as too big at snapshot time is not called new and never deleted by restore', () => {
+  const r = tmp(); w(r, 'big.iso', Buffer.alloc(2048)); w(r, 'a.txt', '1'); snapshot(r, { maxBytes: 1024 });
+  w(r, 'a.txt', '2');
+  assert.deepEqual(diff(r, load(r)).added, []);
+  const done = restore(r, load(r), { yes: true });
+  assert.deepEqual(done.plan.remove, []); assert.ok(fs.existsSync(path.join(r, 'big.iso'))); assert.equal(fs.readFileSync(path.join(r, 'a.txt'), 'utf8'), '1');
+});
+test('--only accepts ./ and Windows backslashes', () => {
+  const r = tmp(); w(r, 'sub/b.csv', 'x'); w(r, 'c.txt', 'c'); snapshot(r); w(r, 'sub/b.csv', 'y'); w(r, 'c.txt', 'd');
+  assert.deepEqual(restore(r, load(r), { only: 'sub\\b.csv' }).plan.write, ['sub/b.csv']);
+  assert.deepEqual(restore(r, load(r), { only: './sub/' }).plan.write, ['sub/b.csv']);
+});
+test('restore refuses a snapshot that points outside the folder or at a missing object, before changing anything', () => {
+  const r = tmp(); w(r, 'a.txt', '1'); const s = snapshot(r); w(r, 'a.txt', '2');
+  const file = path.join(r, '.undo-ai', 'snapshots', s.id + '.json'), man = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const bad = { ...man, files: { ...man.files, '../outside.txt': man.files['a.txt'] } };
+  assert.throws(() => restore(r, bad, { yes: true }), /outside/); assert.equal(fs.readFileSync(path.join(r, 'a.txt'), 'utf8'), '2');
+  assert.ok(!fs.existsSync(path.join(r, '..', 'outside.txt')));
+  const gone = { ...man, files: { 'a.txt': { ...man.files['a.txt'], hash: 'f'.repeat(64) } } };
+  assert.throws(() => restore(r, gone, { yes: true }), /missing/); assert.equal(fs.readFileSync(path.join(r, 'a.txt'), 'utf8'), '2');
+});
