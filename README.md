@@ -6,11 +6,11 @@ AI agents and "chat with your files" tools change things fast. `undo-ai` takes a
 tells you in plain words what changed afterwards, and puts everything back with one command.
 
 ```
-npx undo-ai snapshot ./my-folder --note "before the AI"
+npx github:atg06/undo-ai snapshot ./my-folder --note "before the AI"
 # ... let the AI work ...
-npx undo-ai diff ./my-folder
-npx undo-ai restore ./my-folder          # shows what it would do
-npx undo-ai restore ./my-folder --yes    # does it
+npx github:atg06/undo-ai diff ./my-folder
+npx github:atg06/undo-ai restore ./my-folder          # shows what it would do
+npx github:atg06/undo-ai restore ./my-folder --yes    # does it
 ```
 
 Example `diff` output:
@@ -19,12 +19,21 @@ Example `diff` output:
 Since 20261203T191251Z-85af "before the AI":
 Changed (2):
   ~ notes.md  4.1 KB -> 5.0 KB  (+12 / -3 lines)
-  ~ budget.xlsx  18.2 KB -> 18.4 KB  [see cells/paragraphs: npx excel-explain]
+  ~ budget.xlsx  18.2 KB -> 18.4 KB  [see cells/paragraphs: npx github:atg06/excel-explain]
 New (1):
   + summary.txt  900 B
 Moved or renamed (1):
   > report.docx -> old/report.docx
 ```
+
+## Install
+Not on the npm registry yet. Install it from GitHub (needs Node.js 18+ and git):
+
+```
+npm install -g github:atg06/undo-ai
+```
+
+Then run `undo-ai ...`. To try it once without installing: `npx github:atg06/undo-ai ...`
 
 ## What it does
 - **Snapshots** are stored inside the folder in `.undo-ai/`. Identical files are stored once, so many snapshots stay small.
