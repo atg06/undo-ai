@@ -2,6 +2,7 @@
 // undo-ai: an undo button for AI tools that edit your files. Snapshot before, see what changed after, restore.
 import path from 'node:path';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { snapshot, list, load, diff, restore, humanSize } from '../src/core.js';
 
 const argv = process.argv.slice(2), flags = new Set(argv.filter((a) => a.startsWith('--')));
@@ -22,10 +23,11 @@ function showDiff(d) {
   return L.join('\n');
 }
 
+if (flags.has('--version') || cmd === 'version') { console.log(createRequire(import.meta.url)('../package.json').version); process.exit(0); }
 const maxMb = +(val('--max-mb') || 200);
 switch (cmd) {
   case 'snapshot': { const r = snapshot(root, { note: val('--note') || '', maxBytes: maxMb * 1048576 }); out(r, `Snapshot ${r.id}: ${r.count} files saved.` + (r.skipped.length ? ` Skipped ${r.skipped.length} (too big or links; see --json).` : '')); break; }
-  case 'list': { const l = list(root); out(l, l.length ? l.map((s) => `${s.id}  ${new Date(s.time).toLocaleString()}  ${s.count} files${s.note ? '  "' + s.note + '"' : ''}`).join('\n') : 'No snapshots yet. Run: undo-ai snapshot ' + dirArg); break; }
+  case 'list': { const l = list(root); out(l, l.length ? l.map((s) => `${s.id}${s.auto ? ' (auto)' : ''}  ${new Date(s.time).toLocaleString()}  ${s.count} files${s.note ? '  "' + s.note + '"' : ''}`).join('\n') : 'No snapshots yet. Run: undo-ai snapshot ' + dirArg); break; }
   case 'diff': { const m = load(root, val('--from')); if (!m) die('No such snapshot. See: undo-ai list ' + dirArg); const d = diff(root, m); out(d, `Since ${m.id}${m.note ? ' "' + m.note + '"' : ''}:\n` + showDiff(d)); break; }
   case 'restore': {
     const m = load(root, val('--from')); if (!m) die('No such snapshot. See: undo-ai list ' + dirArg);
@@ -35,6 +37,7 @@ switch (cmd) {
     break;
   }
   default:
+    if (cmd && cmd !== 'help') { console.error(`Unknown command: ${cmd}. Run: undo-ai help`); process.exitCode = 1; break; }
     console.log(`undo-ai - undo button for AI that edits your files
 
   undo-ai snapshot [folder] [--note "before ChatGPT"]   save the current state
@@ -43,5 +46,5 @@ switch (cmd) {
   undo-ai restore  [folder] [--from <id>] [--only <path>] [--yes]
 
 Never changes anything without --yes. Ignore files with a .undoignore (one pattern per line).
-Options: --json  --max-mb 200`);
+Options: --json  --max-mb 200  --version`);
 }

@@ -40,8 +40,9 @@ Then run `undo-ai ...`. To try it once without installing: `npx github:atg06/und
 - **Plain diff:** changed, new, deleted and moved files, with line counts for text files.
 - **Safe restore:** nothing changes without `--yes`. Before restoring it takes a safety snapshot, so a restore can be undone too.
 - `--only <path>` restores one file or folder; `--from <id>` picks an older snapshot (`undo-ai list`).
+- `diff` and `restore` use your newest snapshot. The automatic safety snapshots a restore makes are marked `(auto)` in `undo-ai list` and are only used when you pass `--from`, so running `restore` twice never brings the AI's changes back.
 - `.undoignore` skips files (one pattern per line, like `cache/` or `*.tmp`). `.git` and `node_modules` are always skipped.
-- Files over 200 MB are skipped and listed (`--max-mb` to change). `--json` for scripts.
+- Files over 200 MB are skipped and listed (`--max-mb` to change). `--json` for scripts, `--version` to print the version.
 - No dependencies, no network, no account. Windows, macOS and Linux, Node.js 18+.
 
 ## Limits (honest)

@@ -60,3 +60,11 @@ test('restore refuses a snapshot that points outside the folder or at a missing 
   const gone = { ...man, files: { 'a.txt': { ...man.files['a.txt'], hash: 'f'.repeat(64) } } };
   assert.throws(() => restore(r, gone, { yes: true }), /missing/); assert.equal(fs.readFileSync(path.join(r, 'a.txt'), 'utf8'), '2');
 });
+test('after a restore, the default snapshot is still the one the user took, not the automatic safety one', () => {
+  const r = tmp(); w(r, 'a.txt', 'original'); const s = snapshot(r, { note: 'mine' });
+  w(r, 'a.txt', 'ai edit 1'); const done = restore(r, load(r), { yes: true });
+  assert.equal(load(r).id, s.id); assert.ok(list(r).find((x) => x.id === done.safety).auto);
+  w(r, 'a.txt', 'ai edit 2'); restore(r, load(r), { yes: true });   // a second restore must go back to the original again
+  assert.equal(fs.readFileSync(path.join(r, 'a.txt'), 'utf8'), 'original');
+  assert.equal(load(r, done.safety).id, done.safety);   // still reachable by id
+});

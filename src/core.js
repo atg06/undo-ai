@@ -38,7 +38,7 @@ export function scan(root, { maxBytes = 200 * 1048576, ignore = loadIgnore(root)
 const storeDir = (root) => path.join(root, STORE);
 const objPath = (root, h) => path.join(storeDir(root), 'objects', h.slice(0, 2), h);
 
-export function snapshot(root, { note = '', now = new Date(), ...opt } = {}) {
+export function snapshot(root, { note = '', now = new Date(), auto = false, ...opt } = {}) {
   const { files, skipped } = scan(root, opt);
   let added = 0;
   for (const [rel, f] of Object.entries(files)) {
@@ -46,7 +46,7 @@ export function snapshot(root, { note = '', now = new Date(), ...opt } = {}) {
     if (!fs.existsSync(o)) { fs.mkdirSync(path.dirname(o), { recursive: true }); fs.copyFileSync(path.join(root, rel), o); added++; }
   }
   const id = now.toISOString().replace(/[-:]/g, '').replace(/\.(\d+)Z$/, '$1Z') + '-' + crypto.randomBytes(2).toString('hex');
-  const man = { id, time: now.toISOString(), note: String(note).slice(0, 200), files, skipped };
+  const man = { id, time: now.toISOString(), note: String(note).slice(0, 200), files, skipped, ...(auto ? { auto: true } : {}) };
   fs.mkdirSync(path.join(storeDir(root), 'snapshots'), { recursive: true });
   fs.writeFileSync(path.join(storeDir(root), 'snapshots', id + '.json'), JSON.stringify(man));
   return { id, count: Object.keys(files).length, newObjects: added, skipped };
@@ -55,11 +55,14 @@ export function snapshot(root, { note = '', now = new Date(), ...opt } = {}) {
 export function list(root) {
   const d = path.join(storeDir(root), 'snapshots');
   if (!fs.existsSync(d)) return [];
-  return fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort().map((f) => { const m = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); return { id: m.id, time: m.time, note: m.note, count: Object.keys(m.files).length }; });
+  return fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort().map((f) => { const m = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); return { id: m.id, time: m.time, note: m.note, count: Object.keys(m.files).length, auto: !!m.auto || /^automatic:/.test(m.note || '') }; });
 }
 export function load(root, id) {
   const all = list(root); if (!all.length) return null;
-  const pick = id ? all.filter((s) => s.id === id || s.id.startsWith(id)) : [all[all.length - 1]];
+  // default: the newest snapshot the user took; safety snapshots made by a restore are only used when asked for by id,
+  // otherwise a second restore would bring back the very changes the first one undid
+  const mine = all.filter((s) => !s.auto);
+  const pick = id ? all.filter((s) => s.id === id || s.id.startsWith(id)) : [(mine.length ? mine : all).at(-1)];
   if (pick.length !== 1) return null;
   return JSON.parse(fs.readFileSync(path.join(storeDir(root), 'snapshots', pick[0].id + '.json'), 'utf8'));
 }
@@ -104,7 +107,7 @@ export function restore(root, man, { yes = false, only = null, cur = scan(root).
   const inside = (rel) => { const p = path.relative(root, path.resolve(root, rel)); return p && !p.startsWith('..') && !path.isAbsolute(p); };
   for (const rel of [...plan.write, ...plan.remove]) if (!inside(rel)) throw new Error(`Snapshot ${man.id} points outside the folder (${rel}); nothing was restored.`);
   for (const rel of plan.write) { const h = man.files[rel].hash; if (!/^[0-9a-f]{64}$/.test(h) || !fs.existsSync(objPath(root, h))) throw new Error(`Snapshot ${man.id}: the saved copy of ${rel} is missing; nothing was restored.`); }
-  const safety = snapshot(root, { note: 'automatic: before restore to ' + man.id });   // so a restore can be undone too
+  const safety = snapshot(root, { note: 'automatic: before restore to ' + man.id, auto: true });   // so a restore can be undone too
   for (const rel of plan.write) { const dst = path.join(root, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(objPath(root, man.files[rel].hash), dst); }
   for (const rel of plan.remove) fs.rmSync(path.join(root, rel), { force: true });
   return { dryRun: false, plan, safety: safety.id };
