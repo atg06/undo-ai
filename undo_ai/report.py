@@ -1,0 +1,98 @@
+"""Self-contained HTML review report (no external assets, works offline)."""
+from __future__ import annotations
+
+import html
+import time
+from typing import List, Tuple
+
+from . import __version__
+from .explain import Explanation
+from .store import Change
+
+KIND_LABEL = {"A": "added", "M": "modified", "D": "deleted", "T": "mode changed"}
+
+CSS = """
+:root{--bg:#f7f6f3;--card:#fff;--ink:#1d1c1a;--mute:#6b6862;--line:#e6e3dc;--add:#e7f6ec;--addk:#1a7f37;
+--del:#fdecec;--delk:#c0392b;--chg:#fff6e0;--chgk:#9a6700;--acc:#4f46e5}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1d1c1a;--ink:#ecebe7;--mute:#a19e97;--line:#2e2d2a;
+--add:#12301d;--addk:#5fd38a;--del:#3a1717;--delk:#ff8a80;--chg:#352a0d;--chgk:#f2c14e;--acc:#a5b4fc}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:26px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 24px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-width:120px}
+.stat b{display:block;font-size:22px}.stat span{color:var(--mute);font-size:13px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+summary{cursor:pointer;padding:12px 16px;display:flex;gap:12px;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
+.badge{font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;padding:4px 7px;border-radius:6px;text-transform:uppercase}
+.A{background:var(--add);color:var(--addk)}.D{background:var(--del);color:var(--delk)}
+.M,.T{background:var(--chg);color:var(--chgk)}
+.path{font:13px ui-monospace,Menlo,Consolas,monospace;word-break:break-all;flex:1}
+.sum{color:var(--mute);font-size:13px;white-space:nowrap}
+pre{margin:0;padding:12px 0;overflow-x:auto;border-top:1px solid var(--line);
+font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace}
+pre div{padding:0 16px;white-space:pre}
+.l-add{background:var(--add)}.l-del{background:var(--del)}.l-hunk{color:var(--acc)}.l-meta{color:var(--mute)}
+.empty{padding:12px 16px;color:var(--mute);border-top:1px solid var(--line)}
+.undo{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--card);border:1px dashed var(--line);
+border-radius:10px;padding:10px 14px;margin:20px 0;color:var(--mute)}
+footer{color:var(--mute);font-size:12px;margin-top:40px}
+"""
+
+
+def _line_class(line: str) -> str:
+    if line.startswith(("+++", "---")):
+        return "l-meta"
+    if line.startswith("@@"):
+        return "l-hunk"
+    if line.startswith("+"):
+        return "l-add"
+    if line.startswith("-"):
+        return "l-del"
+    if line.startswith("~"):
+        return "l-hunk"
+    return ""
+
+
+# OZ-006
+def render(title: str, subtitle: str, items: List[Tuple[Change, Explanation]], undo_hint: str = "") -> str:
+    e = html.escape
+    counts = {"A": 0, "M": 0, "D": 0}
+    adds = rems = 0
+    for c, x in items:
+        counts[c.kind if c.kind in counts else "M"] += 1
+        adds += x.added if x.kind != "xlsx" else 0
+        rems += x.removed
+    parts = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
+             "<meta name='viewport' content='width=device-width,initial-scale=1'>",
+             "<title>%s</title><style>%s</style></head><body><main>" % (e(title), CSS),
+             "<h1>%s</h1><p class='sub'>%s</p>" % (e(title), e(subtitle)),
+             "<div class='stats'>"]
+    for label, val in (("files changed", len(items)), ("added", counts["A"]), ("modified", counts["M"]),
+                       ("deleted", counts["D"]), ("lines +", adds), ("lines -", rems)):
+        parts.append("<div class='stat'><b>%d</b><span>%s</span></div>" % (val, label))
+    parts.append("</div>")
+    if undo_hint:
+        parts.append("<div class='undo'>%s</div>" % e(undo_hint))
+    if not items:
+        parts.append("<p class='sub'>No changes.</p>")
+    for c, x in items:
+        open_attr = " open" if len(items) <= 12 else ""
+        parts.append("<details%s><summary><span class='badge %s'>%s</span><span class='path'>%s</span>"
+                     "<span class='sum'>%s</span></summary>" % (open_attr, c.kind, KIND_LABEL.get(c.kind, c.kind),
+                                                                e(c.path), e(x.summary)))
+        if x.lines:
+            parts.append("<pre>")
+            for ln in x.lines[:4000]:
+                parts.append("<div class='%s'>%s</div>" % (_line_class(ln), e(ln) or "&nbsp;"))
+            if len(x.lines) > 4000:
+                parts.append("<div class='l-meta'>... %d more lines</div>" % (len(x.lines) - 4000))
+            parts.append("</pre>")
+        else:
+            parts.append("<div class='empty'>%s</div>" % e(x.note or x.summary))
+        parts.append("</details>")
+    parts.append("<footer>Generated by undo-ai %s on %s</footer></main></body></html>"
+                 % (e(__version__), e(time.strftime("%Y-%m-%d %H:%M:%S"))))
+    return "".join(parts)

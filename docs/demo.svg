@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="760" height="408" viewBox="0 0 760 408" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
+  <rect width="760" height="408" rx="12" fill="#1d1c1a"/>
+  <circle cx="22" cy="20" r="6" fill="#ff5f57"/><circle cx="42" cy="20" r="6" fill="#febc2e"/><circle cx="62" cy="20" r="6" fill="#28c840"/>
+  <text x="380" y="25" fill="#8a877f" text-anchor="middle" font-size="12">undo-ai</text>
+  <g fill="#ecebe7">
+    <text x="20" y="64"><tspan fill="#8a877f">$</tspan> undo-ai status</text>
+    <text x="20" y="88">3 changes since checkpoint <tspan fill="#56b6c2">@</tspan> <tspan fill="#8a877f">e7cd1f99</tspan> "before-prompt" (2 min ago)</text>
+    <text x="36" y="120"><tspan fill="#e5c07b" font-weight="bold">M</tspan>  budget.xlsx  <tspan fill="#8a877f">2 cells changed</tspan></text>
+    <text x="84" y="142" fill="#e5c07b">~ Budget!B1: 1200 -&gt; 1350</text>
+    <text x="84" y="164" fill="#e5c07b">~ Budget!A4: (empty) -&gt; 'Total (AI)'</text>
+    <text x="36" y="186"><tspan fill="#e5c07b" font-weight="bold">M</tspan>  calc.py      <tspan fill="#8a877f">+4 -0 lines</tspan></text>
+    <text x="36" y="208"><tspan fill="#98c379" font-weight="bold">A</tspan>  scratch.log  <tspan fill="#8a877f">+1 -0 lines</tspan></text>
+    <text x="20" y="248"><tspan fill="#8a877f">$</tspan> undo-ai undo -y</text>
+    <text x="20" y="272">Restoring 3 files to checkpoint <tspan fill="#56b6c2">@</tspan> <tspan fill="#8a877f">e7cd1f99</tspan> "before-prompt"</text>
+    <text x="36" y="298"><tspan fill="#e5c07b">revert     </tspan> budget.xlsx</text>
+    <text x="36" y="320"><tspan fill="#e5c07b">revert     </tspan> calc.py</text>
+    <text x="36" y="342"><tspan fill="#e5c07b">delete     </tspan> scratch.log</text>
+    <text x="20" y="378"><tspan fill="#98c379">Done: 3 files restored.</tspan> Changed your mind? Run 'undo-ai redo'.</text>
+  </g>
+</svg>

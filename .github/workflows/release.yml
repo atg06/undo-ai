@@ -1,0 +1,67 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install build
+          python -m build --outdir dist .
+      - name: Build single-file zipapp
+        run: python scripts/build_zipapp.py -o dist/undo-ai.pyz
+      - name: Keep the distribution files
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+      - name: Keep the zipapp
+        uses: actions/upload-artifact@v4
+        with:
+          name: zipapp
+          path: dist/undo-ai.pyz
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: release-files
+      - uses: actions/download-artifact@v4
+        with:
+          name: zipapp
+          path: release-files
+      - name: Create the GitHub Release with the built files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-files/* --title "$GITHUB_REF_NAME" --generate-notes
+  pypi:
+    # Off by default. Enable with the repository variable PUBLISH_TO_PYPI=true
+    # (Settings > Secrets and variables > Actions > Variables). Trusted publishing
+    # needs no API token, so no secret is stored in the repository.
+    if: ${{ vars.PUBLISH_TO_PYPI == 'true' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+      - name: Publish to PyPI (trusted publishing)
+        uses: pypa/gh-action-pypi-publish@release/v1

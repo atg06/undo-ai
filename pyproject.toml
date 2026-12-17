@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "undo-ai"
+version = "1.1.0"
+description = "Ctrl+Z for AI agents: checkpoint, explain and undo what any AI agent changed in your files (code, Excel, Word, PowerPoint, notebooks)."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{name = "ATG", email = "atg06@users.noreply.github.com"}]
+keywords = ["ai", "agent", "undo", "checkpoint", "claude-code", "cursor", "codex", "aider", "rollback", "diff", "excel", "llm"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Version Control",
+  "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/atg06/undo-ai"
+Issues = "https://github.com/atg06/undo-ai/issues"
+
+[project.scripts]
+undo-ai = "undo_ai.cli:main"
+
+[tool.setuptools]
+packages = ["undo_ai", "undo_ai.commands", "undo_ai.formats"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["oz(id, ...): ties a test to feature id(s) in ofis/ozellikler.md"]
